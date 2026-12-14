@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#050816">
+<title>NEON CHRONO</title>
+
+<style>
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  min-height: 100vh;
+  background: #050816;
+  color: white;
+  font-family: Arial, sans-serif;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 20px;
+}
+
+.app {
+  width: 100%;
+  max-width: 420px;
+  text-align: center;
+  padding: 35px 20px;
+  border: 1px solid #164e63;
+  border-radius: 28px;
+  background: linear-gradient(145deg,#101c35,#080d1b);
+  box-shadow: 0 0 40px #00d9ff22;
+}
+
+.logo {
+  font-size: 15px;
+  font-weight: bold;
+  letter-spacing: 7px;
+  color: #00eaff;
+  text-shadow: 0 0 15px #00eaff;
+}
+
+.subtitle {
+  font-size: 10px;
+  letter-spacing: 4px;
+  color: #65899d;
+  margin-top: 10px;
+}
+
+.circle {
+  width: 260px;
+  height: 260px;
+  max-width: 85vw;
+  max-height: 85vw;
+  border-radius: 50%;
+  margin: 45px auto;
+  border: 2px solid #00d9ff;
+  box-shadow: 0 0 15px #00d9ff,
+              inset 0 0 25px #00d9ff22;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  position: relative;
+}
+
+.circle:before {
+  content: "";
+  position: absolute;
+  inset: 9px;
+  border: 1px solid #17617b;
+  border-radius: 50%;
+}
+
+.time {
+  font-size: clamp(35px,10vw,48px);
+  font-weight: bold;
+  font-family: monospace;
+  text-shadow: 0 0 15px #00d9ff;
+  z-index: 1;
+}
+
+.ms {
+  font-size: 23px;
+  color: #00eaff;
+}
+
+.label {
+  font-size: 10px;
+  letter-spacing: 4px;
+  color: #668ba2;
+  margin-top: 14px;
+  z-index: 1;
+}
+
+.buttons {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+}
+
+button {
+  border: 1px solid #00d9ff;
+  background: transparent;
+  color: #00eaff;
+  padding: 16px 20px;
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: bold;
+  letter-spacing: 1px;
+  cursor: pointer;
+  min-width: 90px;
+}
+
+button:active {
+  transform: scale(.94);
+}
+
+#start {
+  background: #00d9ff;
+  color: #03101a;
+  box-shadow: 0 0 20px #00d9ff66;
+}
+
+.lap-title {
+  margin-top: 40px;
+  font-size: 11px;
+  color: #64879d;
+  letter-spacing: 5px;
+}
+
+.laps {
+  margin-top: 15px;
+  max-height: 160px;
+  overflow-y: auto;
+}
+
+.lap {
+  display: flex;
+  justify-content: space-between;
+  padding: 13px 8px;
+  border-bottom: 1px solid #183449;
+  color: #c7f5ff;
+  font-family: monospace;
+  font-size: 13px;
+}
+
+.lap span:last-child {
+  color: #00eaff;
+}
+
+.footer {
+  margin-top: 35px;
+  font-size: 9px;
+  color: #3c6075;
+  letter-spacing: 4px;
+}
+
+@media(max-width:350px) {
+  button {
+    min-width: 75px;
+    padding: 14px 10px;
+  }
+}
+</style>
+</head>
+
+<body>
+
+<div class="app">
+
+  <div class="logo">NEON CHRONO</div>
+  <div class="subtitle">DIGITAL STOPWATCH</div>
+
+  <div class="circle">
+    <div class="time">
+      <span id="display">00:00:00</span>
+      <span class="ms" id="ms">.00</span>
+    </div>
+    <div class="label" id="status">READY</div>
+  </div>
+
+  <div class="buttons">
+    <button id="start">START</button>
+    <button id="lap">LAP</button>
+    <button id="reset">RESET</button>
+  </div>
+
+  <div class="lap-title">LAP HISTORY</div>
+  <div class="laps" id="laps">
+    <p style="color:#547589;font-size:12px;margin:20px">
+      NO LAPS RECORDED
+    </p>
+  </div>
+
+  <div class="footer">PRECISION • SPEED • CONTROL</div>
+
+</div>
+
+<script>
+let running = false;
+let elapsed = 0;
+let startTime = 0;
+let animation;
+let lapCount = 0;
+let previousLap = 0;
+
+const display = document.getElementById("display");
+const ms = document.getElementById("ms");
+const start = document.getElementById("start");
+const status = document.getElementById("status");
+
+function format(t) {
+  let total = Math.floor(t / 1000);
+  let h = Math.floor(total / 3600);
+  let m = Math.floor(total % 3600 / 60);
+  let s = total % 60;
+  let milli = Math.floor(t % 1000 / 10);
+
+  return {
+    main: [h,m,s].map(x => String(x).padStart(2,"0")).join(":"),
+    ms: "." + String(milli).padStart(2,"0")
+  };
+}
+
+function tick() {
+  if (!running) return;
+
+  elapsed = performance.now() - startTime;
+
+  const f = format(elapsed);
+  display.textContent = f.main;
+  ms.textContent = f.ms;
+
+  animation = requestAnimationFrame(tick);
+}
+
+start.onclick = function() {
+  if (!running) {
+    running = true;
+    startTime = performance.now() - elapsed;
+    start.textContent = "PAUSE";
+    status.textContent = "RUNNING";
+    tick();
+  } else {
+    running = false;
+    cancelAnimationFrame(animation);
+    start.textContent = "RESUME";
+    status.textContent = "PAUSED";
+  }
+};
+
+document.getElementById("reset").onclick = function() {
+  running = false;
+  cancelAnimationFrame(animation);
+
+  elapsed = 0;
+  lapCount = 0;
+  previousLap = 0;
+
+  display.textContent = "00:00:00";
+  ms.textContent = ".00";
+
+  start.textContent = "START";
+  status.textContent = "READY";
+
+  document.getElementById("laps").innerHTML =
+  '<p style="color:#547589;font-size:12px;margin:20px">NO LAPS RECORDED</p>';
+};
+
+document.getElementById("lap").onclick = function() {
+  if (!running) return;
+
+  lapCount++;
+
+  let difference = elapsed - previousLap;
+  previousLap = elapsed;
+
+  let f = format(difference);
+
+  if (lapCount === 1) {
+    document.getElementById("laps").innerHTML = "";
+  }
+
+  let item = document.createElement("div");
+  item.className = "lap";
+
+  let name = document.createElement("span");
+  name.textContent = "LAP " + lapCount;
+
+  let value = document.createElement("span");
+  value.textContent = f.main + f.ms;
+
+  item.append(name,value);
+  document.getElementById("laps").prepend(item);
+};
+</script>
+
+</body>
+</html>
