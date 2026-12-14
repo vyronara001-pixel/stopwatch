@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#050812">
+<title>NEON CHRONO</title>
+
+<style>
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  min-height: 100vh;
+  background:
+    radial-gradient(ellipse at 50% 40%, #102b42 0%, #080e1c 45%, #03050b 100%);
+  color: #e9fbff;
+  font-family: 'Courier New', monospace;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 20px;
+}
+
+.app {
+  width: 100%;
+  max-width: 430px;
+  text-align: center;
+  padding: 30px 20px;
+  border: 1px solid #1b536b;
+  border-radius: 25px;
+  background: rgba(5, 15, 28, 0.88);
+  box-shadow: 0 0 35px #00c8ff20,
+              inset 0 0 30px #00c8ff08;
+}
+
+.logo {
+  font-size: 13px;
+  letter-spacing: 6px;
+  color: #00eaff;
+  margin-bottom: 45px;
+  text-shadow: 0 0 12px #00eaff;
+}
+
+.status {
+  color: #577f91;
+  font-size: 11px;
+  letter-spacing: 3px;
+  margin-bottom: 20px;
+}
+
+.clock {
+  font-size: clamp(38px, 11vw, 53px);
+  font-weight: bold;
+  letter-spacing: -2px;
+  color: #eaffff;
+  text-shadow: 0 0 15px #00d9ff,
+               0 0 35px #008cff;
+  white-space: nowrap;
+}
+
+.milliseconds {
+  color: #00eaff;
+  font-size: 25px;
+}
+
+.line {
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #00eaff, transparent);
+  margin: 35px 0;
+}
+
+.controls {
+  display: flex;
+  justify-content: center;
+  gap: 13px;
+}
+
+button {
+  border: 1px solid #00cfff;
+  background: #071b2b;
+  color: #00eaff;
+  padding: 15px 20px;
+  border-radius: 12px;
+  font-family: inherit;
+  font-size: 12px;
+  letter-spacing: 1px;
+  cursor: pointer;
+  transition: .2s;
+}
+
+button:active {
+  transform: scale(.94);
+  box-shadow: 0 0 20px #00d9ff;
+}
+
+.start {
+  background: #00d9ff;
+  color: #03101a;
+  font-weight: bold;
+  box-shadow: 0 0 18px #00d9ff70;
+}
+
+.laps-heading {
+  color: #527d91;
+  font-size: 11px;
+  letter-spacing: 4px;
+  margin-bottom: 15px;
+}
+
+.laps {
+  max-height: 180px;
+  overflow-y: auto;
+}
+
+.lap {
+  display: flex;
+  justify-content: space-between;
+  padding: 13px 8px;
+  border-bottom: 1px solid #153347;
+  font-size: 13px;
+  color: #b5eaff;
+}
+
+.lap span:last-child {
+  color: #00eaff;
+}
+
+.footer {
+  color: #34566a;
+  font-size: 9px;
+  letter-spacing: 3px;
+  margin-top: 35px;
+}
+
+@media(max-width:360px) {
+  .controls { gap: 7px; }
+  button { padding: 13px 12px; }
+}
+</style>
+</head>
+
+<body>
+<div class="app">
+
+  <div class="logo">NEON CHRONO</div>
+
+  <div class="status" id="status">SYSTEM READY</div>
+
+  <div class="clock">
+    <span id="time">00:00:00</span><span class="milliseconds">.<span id="ms">00</span></span>
+  </div>
+
+  <div class="line"></div>
+
+  <div class="controls">
+    <button class="start" id="start">START</button>
+    <button id="lap">LAP</button>
+    <button id="reset">RESET</button>
+  </div>
+
+  <div class="line"></div>
+
+  <div class="laps-heading">LAP RECORDS</div>
+  <div class="laps" id="laps">
+    <div style="color:#34566a;font-size:12px;padding:15px">
+      NO RECORDS YET
+    </div>
+  </div>
+
+  <div class="footer">PRECISION TIMING SYSTEM</div>
+</div>
+
+<script>
+let running = false;
+let startTime = 0;
+let elapsed = 0;
+let frame;
+let lapNumber = 0;
+let lastLap = 0;
+
+const time = document.getElementById("time");
+const ms = document.getElementById("ms");
+const startBtn = document.getElementById("start");
+const statusText = document.getElementById("status");
+
+function formatTime(value) {
+  let total = Math.floor(value / 10);
+  let milliseconds = Math.floor((value % 1000) / 10);
+
+  let hours = Math.floor(total / 3600);
+  let minutes = Math.floor((total % 3600) / 60);
+  let seconds = total % 60;
+
+  return {
+    main:
+      String(hours).padStart(2,"0") + ":" +
+      String(minutes).padStart(2,"0") + ":" +
+      String(seconds).padStart(2,"0"),
+    ms: String(milliseconds).padStart(2,"0")
+  };
+}
+
+function update() {
+  if (!running) return;
+
+  elapsed = performance.now() - startTime;
+
+  let formatted = formatTime(elapsed);
+  time.textContent = formatted.main;
+  ms.textContent = formatted.ms;
+
+  frame = requestAnimationFrame(update);
+}
+
+startBtn.onclick = () => {
+  if (!running) {
+    startTime = performance.now() - elapsed;
+    running = true;
+    statusText.textContent = "SYSTEM RUNNING";
+    startBtn.textContent = "PAUSE";
+    startBtn.classList.remove("start");
+    update();
+  } else {
+    running = false;
+    cancelAnimationFrame(frame);
+    statusText.textContent = "SYSTEM PAUSED";
+    startBtn.textContent = "RESUME";
+    startBtn.classList.add("start");
+  }
+};
+
+document.getElementById("reset").onclick = () => {
+  running = false;
+  cancelAnimationFrame(frame);
+  elapsed = 0;
+  lapNumber = 0;
+  lastLap = 0;
+
+  time.textContent = "00:00:00";
+  ms.textContent = "00";
+  startBtn.textContent = "START";
+  startBtn.classList.add("start");
+  statusText.textContent = "SYSTEM READY";
+
+  document.getElementById("laps").innerHTML =
+    '<div style="color:#34566a;font-size:12px;padding:15px">NO RECORDS YET</div>';
+};
+
+document.getElementById("lap").onclick = () => {
+  if (!running) return;
+
+  lapNumber++;
+  let lapTime = elapsed - lastLap;
+  lastLap = elapsed;
+
+  let f = formatTime(lapTime);
+
+  if (lapNumber === 1) {
+    document.getElementById("laps").innerHTML = "";
+  }
+
+  let item = document.createElement("div");
+  item.className = "lap";
+
+  let number = document.createElement("span");
+  number.textContent = "LAP " + String(lapNumber).padStart(2,"0");
+
+  let result = document.createElement("span");
+  result.textContent = f.main + "." + f.ms;
+
+  item.append(number, result);
+  document.getElementById("laps").prepend(item);
+};
+</script>
+</body>
+</html>
